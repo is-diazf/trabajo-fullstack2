@@ -3,7 +3,7 @@ import axios from 'axios';
 export const CLAVE_TOKEN = 'token_vet';
 
 const api = axios.create({
-  baseURL: 'http://localhost:8081/api',
+  baseURL: import.meta.env.VITE_USUARIO_API_URL ?? 'http://localhost:8081/api',
 });
 
 api.interceptors.request.use((config) => {

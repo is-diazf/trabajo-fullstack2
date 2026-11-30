@@ -55,7 +55,7 @@ function FormularioContacto() {
 
     setEnviando(true);
     try {
-      const respuesta = await fetch('http://localhost:8082/api/contactos', {
+      const respuesta = await fetch(`${import.meta.env.VITE_CONTACTO_API_URL ?? 'http://localhost:8082/api'}/contactos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

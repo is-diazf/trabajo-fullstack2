@@ -1,0 +1,92 @@
+# Levanta MySQL + los 4 microservicios de la Veterinaria San Marcos.
+# Uso:  docker compose up --build
+# Las variables (${...}) se leen del archivo .env (ver .env.example).
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: vet-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    ports:
+      - "3307:3306"   # 3307 en tu PC para no chocar con un MySQL local (XAMPP/Workbench)
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  micro-usuario:
+    build: ./Micro-Usuario
+    container_name: micro-usuario
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/usuario?createDatabaseIfNotExist=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRETO: ${JWT_SECRETO}
+      ADMIN_CORREO: ${ADMIN_CORREO}
+      ADMIN_CONTRASENA: ${ADMIN_CONTRASENA}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  micro-contacto:
+    build: ./Micro-Contacto
+    container_name: micro-contacto
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/contacto?createDatabaseIfNotExist=true&serverTimezone=UTC
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRETO: ${JWT_SECRETO}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  shop-service:
+    build: ./shop-service
+    container_name: shop-service
+    ports:
+      - "8083:8083"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/shop_db?createDatabaseIfNotExist=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRETO: ${JWT_SECRETO}
+      CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  veterinaria-service:
+    build: ./Veterinaria-Service
+    container_name: veterinaria-service
+    ports:
+      - "8084:8084"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/veterinaria?createDatabaseIfNotExist=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      JWT_SECRETO: ${JWT_SECRETO}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build: ./VeterinariaSanMarcos
+    container_name: frontend
+    ports:
+      - "5173:80"   # mismo puerto que Vite, ya permitido en el CORS de los servicios
+    depends_on:
+      - micro-usuario
+      - micro-contacto
+      - shop-service
+      - veterinaria-service
+
+volumes:
+  mysql_data:
