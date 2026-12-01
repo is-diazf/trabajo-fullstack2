@@ -73,6 +73,9 @@ function PanelCuenta({ usuario }: { usuario: DatosUsuario }) {
             {/* AQUÍ ESTÁN LOS BOTONES QUE FALTABAN */}
             <h5 className="mb-3">Mis Mascotas y Compras</h5>
             <div className="d-flex flex-column gap-2 mb-4">
+              <Link to="/mis-citas" className="btn btn-outline-primary text-start">
+                Ver mis citas
+              </Link>
               <Link to="/historial-medico" className="btn btn-outline-primary text-start">
                 Ver Historial Médico
               </Link>

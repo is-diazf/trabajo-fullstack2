@@ -169,7 +169,17 @@ const veterinaria = vi.hoisted(() => {
   type Servicio = { id: number; titulo: string; descripcion: string; precio: number; imagen: string };
   type Novedad = { id: number; titulo: string; resumen: string; detalle: string; imagen: string };
 
-  const estado = { servicios: [] as Servicio[], novedades: [] as Novedad[], siguienteId: 100 };
+  type Cita = {
+    id: number; usuarioId: number; nombreCliente: string; correoCliente: string | null; mascota: string;
+    servicio: string; fecha: string; hora: string; estado: string; creadaEn: string;
+  };
+  type Solicitud = { mascota: string; servicio: string; fecha: string; hora: string };
+
+  const estado = { servicios: [] as Servicio[], novedades: [] as Novedad[], citas: [] as Cita[], siguienteId: 100 };
+  const HORAS = ['09:00', '09:30', '10:00', '10:30'];
+  const activa = (c: Cita) => c.estado === 'PENDIENTE' || c.estado === 'CONFIRMADA';
+  // El token falso es "token-<id>" (ver `backend`).
+  const usuarioActual = () => Number(localStorage.getItem('token_vet')?.replace('token-', ''));
 
   const reiniciar = () => {
     estado.servicios = [
@@ -179,6 +189,10 @@ const veterinaria = vi.hoisted(() => {
     estado.novedades = [
       { id: 1, titulo: 'Nueva campaña de vacunación', resumen: 'Protege a tu mascota contra la rabia y otras enfermedades.', detalle: 'Durante todo el mes de mayo, tendremos un 20% de descuento en la vacuna antirrábica y la vacuna séxtuple.', imagen: '/img/esterilizacion.jpeg' },
       { id: 2, titulo: 'Horario extendido los sábados', resumen: 'Ahora atendemos hasta las 18:00 hrs los fines de semana.', detalle: 'Hemos extendido nuestro horario de atención los días sábados.', imagen: '/img/perruqueria.jpg' },
+    ];
+    estado.citas = [
+      { id: 1, usuarioId: 2, nombreCliente: 'María García', correoCliente: 'maria.garcia@example.com', mascota: 'Firulais', servicio: 'Perruquería', fecha: '2027-01-14', hora: '09:00', estado: 'PENDIENTE', creadaEn: '2026-11-30T12:00:00' },
+      { id: 2, usuarioId: 3, nombreCliente: 'Juan Pérez', correoCliente: 'juan.perez@example.com', mascota: 'Michi', servicio: 'Esterilización de mascotas', fecha: '2027-01-15', hora: '10:00', estado: 'PENDIENTE', creadaEn: '2026-11-30T13:00:00' },
     ];
     estado.siguienteId = 100;
   };
@@ -214,6 +228,32 @@ const veterinaria = vi.hoisted(() => {
     borrarNovedad: async (id: number) => {
       estado.novedades = estado.novedades.filter((n) => n.id !== id);
     },
+    // Citas: los domingos está cerrado y las horas tomadas no se ofrecen.
+    consultarDisponibilidad: async (fecha: string) => {
+      const abierto = new Date(`${fecha}T00:00:00Z`).getUTCDay() !== 0;
+      const ocupadas = estado.citas.filter((c) => c.fecha === fecha && activa(c)).map((c) => c.hora);
+      return { fecha, abierto, horas: abierto ? HORAS.filter((h) => !ocupadas.includes(h)) : [] };
+    },
+    solicitarCita: async (datos: Solicitud) => {
+      const cita: Cita = {
+        ...datos, id: estado.siguienteId++, usuarioId: usuarioActual(), nombreCliente: 'María García',
+        correoCliente: 'maria.garcia@example.com', estado: 'PENDIENTE', creadaEn: '2026-12-01T10:00:00',
+      };
+      estado.citas.push(cita);
+      return { ...cita };
+    },
+    listarMisCitas: async () => estado.citas.filter((c) => c.usuarioId === usuarioActual()).map((c) => ({ ...c })),
+    cancelarCita: async (id: number) => {
+      const cita = estado.citas.find((c) => c.id === id)!;
+      cita.estado = 'CANCELADA';
+      return { ...cita };
+    },
+    listarCitas: async () => estado.citas.map((c) => ({ ...c })),
+    cambiarEstadoCita: async (id: number, nuevo: string) => {
+      const cita = estado.citas.find((c) => c.id === id)!;
+      cita.estado = nuevo;
+      return { ...cita };
+    },
   };
 });
 
@@ -228,6 +268,12 @@ vi.mock('../servicios/veterinaria', async (importOriginal) => ({
   crearNovedad: (...args: Parameters<typeof veterinaria.crearNovedad>) => veterinaria.crearNovedad(...args),
   actualizarNovedad: (...args: Parameters<typeof veterinaria.actualizarNovedad>) => veterinaria.actualizarNovedad(...args),
   borrarNovedad: (...args: Parameters<typeof veterinaria.borrarNovedad>) => veterinaria.borrarNovedad(...args),
+  consultarDisponibilidad: (fecha: string) => veterinaria.consultarDisponibilidad(fecha),
+  solicitarCita: (...args: Parameters<typeof veterinaria.solicitarCita>) => veterinaria.solicitarCita(...args),
+  listarMisCitas: () => veterinaria.listarMisCitas(),
+  cancelarCita: (id: number) => veterinaria.cancelarCita(id),
+  listarCitas: () => veterinaria.listarCitas(),
+  cambiarEstadoCita: (...args: Parameters<typeof veterinaria.cambiarEstadoCita>) => veterinaria.cambiarEstadoCita(...args),
 }));
 
 afterEach(() => {
@@ -307,15 +353,82 @@ describe('páginas públicas', () => {
 
     await iniciarSesionComoUsuario();
     fireEvent.click(screen.getByRole('button', { name: 'Agendar hora' }));
-    fireEvent.change(screen.getByLabelText('Tu nombre'), { target: { value: 'Ana Pérez' } });
-    fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'ana@example.com' } });
+
+    // Usa los datos de la sesión: ya no pide nombre ni correo.
+    expect(screen.getByText(/agendando como/i).textContent).toMatch(/maría garcía/i);
+    expect(screen.queryByLabelText('Tu nombre')).toBeNull();
+
     fireEvent.change(screen.getByLabelText('Nombre de tu mascota'), { target: { value: 'Luna' } });
     fireEvent.change(screen.getByLabelText('Servicio'), { target: { value: 'Perruquería' } });
-    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2027-01-15' } });
-    fireEvent.change(screen.getByLabelText('Hora'), { target: { value: '10:30' } });
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2027-01-15' } }); // viernes
+
+    // Solo se ofrecen las horas libres: las 10:00 ya las tiene Juan.
+    const hora = screen.getByLabelText('Hora');
+    expect(await within(hora).findByRole('option', { name: '10:30' })).toBeTruthy();
+    expect(within(hora).queryByRole('option', { name: '10:00' })).toBeNull();
+    fireEvent.change(hora, { target: { value: '10:30' } });
     fireEvent.click(screen.getByRole('button', { name: 'Solicitar hora' }));
 
-    expect(screen.getByRole('status').textContent).toMatch(/confirmar disponibilidad/i);
+    expect((await screen.findByRole('status')).textContent).toMatch(/solicitud enviada/i);
+    expect(veterinaria.estado.citas.find((c) => c.mascota === 'Luna')).toMatchObject({
+      usuarioId: 2, servicio: 'Perruquería', fecha: '2027-01-15', hora: '10:30', estado: 'PENDIENTE',
+    });
+  });
+
+  it('30. avisa que los domingos no se atiende', async () => {
+    renderApp();
+
+    await iniciarSesionComoUsuario();
+    fireEvent.click(screen.getByRole('button', { name: 'Agendar hora' }));
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2027-01-17' } }); // domingo
+
+    expect(await screen.findByText(/los domingos no atendemos/i)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Solicitar hora' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('31. el cliente ve sus citas en Mis citas y puede cancelarlas', async () => {
+    localStorage.setItem('token_vet', 'token-2');
+    renderApp('/usuario');
+    fireEvent.click(await screen.findByRole('link', { name: 'Ver mis citas' }));
+
+    const tarjeta = await screen.findByRole('article', { name: 'Cita de Firulais' });
+    expect(within(tarjeta).getByText('PENDIENTE')).toBeTruthy();
+    // No ve las citas de otros clientes.
+    expect(screen.queryByRole('article', { name: 'Cita de Michi' })).toBeNull();
+
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(within(tarjeta).getByRole('button', { name: 'Cancelar cita' }));
+    expect(await within(tarjeta).findByText('CANCELADA')).toBeTruthy();
+    expect(within(tarjeta).queryByRole('button', { name: 'Cancelar cita' })).toBeNull();
+    confirmar.mockRestore();
+  });
+
+  it('32. el admin confirma y rechaza citas desde el panel', async () => {
+    localStorage.setItem('token_vet', 'token-1');
+    renderApp('/admin');
+
+    fireEvent.click(await screen.findByRole('button', { name: /citas \(2 pendientes\)/i }));
+    // La tabla se vuelve a cargar tras cada acción, así que buscamos la fila de nuevo.
+    const fila = (nombre: RegExp) => screen.findByRole('row', { name: nombre });
+
+    fireEvent.click(within(await fila(/firulais/i)).getByRole('button', { name: 'Confirmar' }));
+    await waitFor(() => expect(veterinaria.estado.citas[0].estado).toBe('CONFIRMADA'));
+    expect(within(await fila(/firulais/i)).getByText('CONFIRMADA')).toBeTruthy();
+
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(within(await fila(/michi/i)).getByRole('button', { name: 'Rechazar' }));
+    await waitFor(() => expect(veterinaria.estado.citas[1].estado).toBe('RECHAZADA'));
+    expect(within(await fila(/michi/i)).getByText('RECHAZADA')).toBeTruthy();
+    confirmar.mockRestore();
+
+    expect(veterinaria.estado.citas.map((c) => c.estado)).toEqual(['CONFIRMADA', 'RECHAZADA']);
+    expect(screen.getByRole('button', { name: /^📅 citas$/i })).toBeTruthy();
+  });
+
+  it('33. Mis citas pide iniciar sesión', () => {
+    renderApp('/mis-citas');
+
+    expect(screen.getByRole('heading', { name: 'Login' })).toBeTruthy();
   });
 
   async function iniciarSesionComoAdmin() {

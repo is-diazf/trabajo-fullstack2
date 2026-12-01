@@ -10,8 +10,16 @@ import {
   type MensajeContacto,
 } from "../servicios/panelAdmin";
 import { listarCompras, type CompraRegistrada } from "../servicios/tienda";
+import {
+  cambiarEstadoCita,
+  ESTILO_ESTADO_CITA,
+  formatoFechaCita,
+  listarCitas,
+  mensajeErrorCita,
+  type Cita,
+} from "../servicios/veterinaria";
 
-type Pestana = 'compras' | 'mensajes' | 'historiales';
+type Pestana = 'compras' | 'mensajes' | 'historiales' | 'citas';
 
 interface EstadoCarga<T> {
   datos: T[];
@@ -92,6 +100,26 @@ function AdminPanel() {
   const mensajes = useLista<MensajeContacto>(listarMensajesContacto, 'el servicio de contacto');
   const historiales = useLista<HistorialMedico>(listarHistoriales, 'el servicio de veterinaria');
   const compras = useLista<CompraRegistrada>(listarCompras, 'la tienda');
+  const citas = useLista<Cita>(listarCitas, 'el servicio de veterinaria');
+  const citasPendientes = citas.datos.filter((c) => c.estado === 'PENDIENTE').length;
+
+  // Confirmar o rechazar citas.
+  const [citaEnProceso, setCitaEnProceso] = useState<number | null>(null);
+  const [errorCita, setErrorCita] = useState('');
+
+  const decidirCita = async (cita: Cita, estado: 'CONFIRMADA' | 'RECHAZADA') => {
+    if (estado === 'RECHAZADA' && !window.confirm(`¿Rechazar la cita de ${cita.mascota} (${cita.nombreCliente})?`)) return;
+    setErrorCita('');
+    setCitaEnProceso(cita.id);
+    try {
+      await cambiarEstadoCita(cita.id, estado);
+      citas.recargar();
+    } catch (err) {
+      setErrorCita(mensajeErrorCita(err));
+    } finally {
+      setCitaEnProceso(null);
+    }
+  };
 
   // Responder mensajes de contacto: se abre un formulario bajo la fila del mensaje.
   const [respondiendoId, setRespondiendoId] = useState<number | null>(null);
@@ -164,6 +192,13 @@ function AdminPanel() {
           onClick={() => setPestanaActiva('compras')}
         >
           🛒 Compras de Usuarios
+        </button>
+        <button
+          type="button"
+          className={`btn ${pestanaActiva === 'citas' ? 'btn-success' : 'btn-outline-success'}`}
+          onClick={() => setPestanaActiva('citas')}
+        >
+          📅 Citas{citasPendientes > 0 ? ` (${citasPendientes} pendientes)` : ''}
         </button>
       </div>
 
@@ -338,6 +373,74 @@ function AdminPanel() {
                           </td>
                           <td className="fw-semibold">{formatoPrecio(c.total)}</td>
                           <td className="text-nowrap">{formatoFecha(c.creadaEn)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+
+          {/* VISTA: CITAS (Veterinaria-Service) */}
+          {pestanaActiva === 'citas' && (
+            <>
+              <EstadoLista
+                cargando={citas.cargando}
+                error={citas.error}
+                vacio={citas.datos.length === 0}
+                textoVacio="Aún no hay citas agendadas."
+                onReintentar={citas.recargar}
+              />
+              {errorCita && <p className="alert alert-danger" role="alert">{errorCita}</p>}
+              {!citas.cargando && !citas.error && citas.datos.length > 0 && (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle">
+                    <thead className="table-dark">
+                      <tr>
+                        <th>Fecha</th>
+                        <th>Hora</th>
+                        <th>Cliente</th>
+                        <th>Mascota</th>
+                        <th>Servicio</th>
+                        <th>Estado</th>
+                        <th className="text-end">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {citas.datos.map(c => (
+                        <tr key={c.id}>
+                          <td className="text-nowrap text-capitalize">{formatoFechaCita(c.fecha)}</td>
+                          <td className="fw-semibold">{c.hora}</td>
+                          <td>
+                            {c.nombreCliente}
+                            {c.correoCliente && <div className="small"><a href={`mailto:${c.correoCliente}`}>{c.correoCliente}</a></div>}
+                          </td>
+                          <td>{c.mascota}</td>
+                          <td>{c.servicio}</td>
+                          <td><span className={`badge ${ESTILO_ESTADO_CITA[c.estado]}`}>{c.estado}</span></td>
+                          <td className="text-end text-nowrap">
+                            {c.estado === 'PENDIENTE' && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-success me-2"
+                                disabled={citaEnProceso === c.id}
+                                onClick={() => void decidirCita(c, 'CONFIRMADA')}
+                              >
+                                Confirmar
+                              </button>
+                            )}
+                            {(c.estado === 'PENDIENTE' || c.estado === 'CONFIRMADA') && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger"
+                                disabled={citaEnProceso === c.id}
+                                onClick={() => void decidirCita(c, 'RECHAZADA')}
+                              >
+                                Rechazar
+                              </button>
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

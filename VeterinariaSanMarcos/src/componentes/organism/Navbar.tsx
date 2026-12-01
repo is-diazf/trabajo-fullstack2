@@ -2,15 +2,13 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { useSesion } from '../../context/SesionContexto';
-import { useServicios } from '../../context/ServiciosContexto';
+import FormularioAgenda from './FormularioAgenda';
 
 function Navbar() {
     const [menuAbierto, setMenuAbierto] = useState(false);
     const [agendaAbierta, setAgendaAbierta] = useState(false);
-    const [solicitudLista, setSolicitudLista] = useState(false);
     const cerrarMenu = () => setMenuAbierto(false);
     const { usuario, cerrarSesion, esAdmin } = useSesion();
-    const { servicios } = useServicios();
     const navegar = useNavigate();
 
     useEffect(() => {
@@ -31,13 +29,7 @@ function Navbar() {
 
     const abrirAgenda = () => {
         cerrarMenu();
-        setSolicitudLista(false);
         setAgendaAbierta(true);
-    };
-
-    const manejarSolicitud = (event: React.FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        setSolicitudLista(true);
     };
 
     const manejarCierreSesion = () => {
@@ -121,63 +113,10 @@ function Navbar() {
                                     onClick={() => setAgendaAbierta(false)}
                                 />
                             </div>
-                            {solicitudLista ? (
-                                <div className="modal-body">
-                                    <p className="mb-0" role="status">
-                                        Formulario completado. Para confirmar disponibilidad, comunícate con la veterinaria por teléfono.
-                                    </p>
-                                </div>
-                            ) : (
-                                <form onSubmit={manejarSolicitud}>
-                                    <div className="modal-body">
-                                        <p>Completa tus datos y la hora que prefieres. La reserva debe confirmarse con la veterinaria.</p>
-                                        <div className="mb-3">
-                                            <label className="form-label" htmlFor="agenda-nombre">Tu nombre</label>
-                                            <input className="form-control" id="agenda-nombre" name="nombre" autoComplete="name" required maxLength={100} />
-                                        </div>
-                                        <div className="mb-3">
-                                            <label className="form-label" htmlFor="agenda-correo">Correo electrónico</label>
-                                            <input className="form-control" id="agenda-correo" name="correo" type="email" autoComplete="email" required maxLength={100} />
-                                        </div>
-                                        <div className="mb-3">
-                                            <label className="form-label" htmlFor="agenda-mascota">Nombre de tu mascota</label>
-                                            <input className="form-control" id="agenda-mascota" name="mascota" required maxLength={100} />
-                                        </div>
-                                        <div className="mb-3">
-                                            <label className="form-label" htmlFor="agenda-servicio">Servicio</label>
-                                            <select className="form-select" id="agenda-servicio" name="servicio" required defaultValue="">
-                                                <option value="" disabled>Selecciona un servicio</option>
-                                                {servicios.map((servicio) => (
-                                                    <option key={servicio.id} value={servicio.titulo}>{servicio.titulo}</option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="row g-3">
-                                            <div className="col-12 col-sm-6">
-                                                <label className="form-label" htmlFor="agenda-fecha">Fecha</label>
-                                                <input
-                                                    className="form-control"
-                                                    id="agenda-fecha"
-                                                    name="fecha"
-                                                    type="date"
-                                                    min={new Date().toLocaleDateString('en-CA')}
-                                                    required
-                                                />
-                                            </div>
-                                            <div className="col-12 col-sm-6">
-                                                <label className="form-label" htmlFor="agenda-hora">Hora</label>
-                                                <input className="form-control" id="agenda-hora" name="hora" type="time" required />
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="modal-footer">
-                                        <button type="button" className="btn btn-outline-secondary" onClick={() => setAgendaAbierta(false)}>
-                                            Cancelar
-                                        </button>
-                                        <button type="submit" className="btn btn-success">Solicitar hora</button>
-                                    </div>
-                                </form>
-                            )}
+                            <FormularioAgenda
+                                nombreUsuario={usuario?.nombre ?? ''}
+                                onCerrar={() => setAgendaAbierta(false)}
+                            />
                         </section>
                     </div>
                 </div>,

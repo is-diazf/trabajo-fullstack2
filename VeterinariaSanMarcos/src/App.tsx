@@ -24,6 +24,7 @@ import Carrito from './pages/Carrito';
 import { CarritoProvider } from './context/CarritoContexto';
 import HistorialMedico from './pages/HistorialMedico';
 import HistorialCompras from './pages/HistorialCompras';
+import MisCitas from './pages/MisCitas';
 
 function RutaAdministrador({ children }: { children: ReactNode }) {
   const { usuario, esAdmin, cargando } = useSesion();
@@ -52,6 +53,7 @@ function App() {
         <Route path="/carrito" element={<Carrito />} />
         <Route path="/historial-medico" element={<HistorialMedico />} />
         <Route path="/historial-compras" element={<HistorialCompras />} />
+        <Route path="/mis-citas" element={<MisCitas />} />
         
 
         <Route path="/servicios" element={<Servicios />} />

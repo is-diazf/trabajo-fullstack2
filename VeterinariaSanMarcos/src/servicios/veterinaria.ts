@@ -66,6 +66,92 @@ export async function borrarNovedad(id: number): Promise<void> {
   await veterinariaApi.delete(`/novedades/${id}`);
 }
 
+// ---------- Citas ----------
+
+export type EstadoCita = 'PENDIENTE' | 'CONFIRMADA' | 'RECHAZADA' | 'CANCELADA';
+
+export interface Cita {
+  id: number;
+  usuarioId: number;
+  nombreCliente: string;
+  correoCliente: string | null;
+  mascota: string;
+  servicio: string;
+  fecha: string; // "2026-12-02"
+  hora: string; // "10:30"
+  estado: EstadoCita;
+  creadaEn: string;
+}
+
+export interface SolicitudCita {
+  mascota: string;
+  servicio: string;
+  fecha: string;
+  hora: string;
+}
+
+export interface Disponibilidad {
+  fecha: string;
+  abierto: boolean;
+  horas: string[];
+}
+
+/** Horas libres de un día (la veterinaria atiende de lunes a sábado, 9:00 a 21:00). */
+export async function consultarDisponibilidad(fecha: string): Promise<Disponibilidad> {
+  return (await veterinariaApi.get<Disponibilidad>('/citas/disponibilidad', { params: { fecha } })).data;
+}
+
+/** Pide una hora a nombre del usuario de la sesión. */
+export async function solicitarCita(datos: SolicitudCita): Promise<Cita> {
+  return (await veterinariaApi.post<Cita>('/citas', datos)).data;
+}
+
+export async function listarMisCitas(): Promise<Cita[]> {
+  return (await veterinariaApi.get<Cita[]>('/citas/mias')).data;
+}
+
+export async function cancelarCita(id: number): Promise<Cita> {
+  return (await veterinariaApi.put<Cita>(`/citas/${id}/cancelar`)).data;
+}
+
+/** Todas las citas (solo admin). */
+export async function listarCitas(): Promise<Cita[]> {
+  return (await veterinariaApi.get<Cita[]>('/citas')).data;
+}
+
+/** Confirma o rechaza una cita (solo admin). */
+export async function cambiarEstadoCita(id: number, estado: 'CONFIRMADA' | 'RECHAZADA'): Promise<Cita> {
+  return (await veterinariaApi.put<Cita>(`/citas/${id}/estado`, { estado })).data;
+}
+
+/** Usa el mensaje del backend cuando lo hay (por ejemplo "Esa hora ya está reservada"). */
+export function mensajeErrorCita(error: unknown): string {
+  if (axios.isAxiosError(error) && error.response) {
+    const datos: unknown = error.response.data;
+    if (datos && typeof datos === 'object' && 'message' in datos && typeof datos.message === 'string') {
+      return datos.message;
+    }
+  }
+  return mensajeErrorVeterinaria(error);
+}
+
+const FORMATO_FECHA_CITA = new Intl.DateTimeFormat('es-CL', {
+  weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+});
+
+/** "2026-12-02" → "miércoles, 2 de diciembre de 2026" (sin desfases de zona horaria). */
+export function formatoFechaCita(fecha: string): string {
+  const valor = new Date(`${fecha}T00:00:00Z`);
+  return Number.isNaN(valor.getTime()) ? fecha : FORMATO_FECHA_CITA.format(valor);
+}
+
+export const ESTILO_ESTADO_CITA: Record<EstadoCita, string> = {
+  PENDIENTE: 'bg-warning text-dark',
+  CONFIRMADA: 'bg-success',
+  RECHAZADA: 'bg-danger',
+  CANCELADA: 'bg-secondary',
+};
+
 export function mensajeErrorVeterinaria(error: unknown): string {
   if (axios.isAxiosError(error)) {
     if (!error.response) return 'No se pudo conectar con el servicio de veterinaria. Inténtalo más tarde.';

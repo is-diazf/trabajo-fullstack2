@@ -34,6 +34,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/historiales/usuario/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/historiales/**").authenticated()
                 .requestMatchers("/api/historiales/**").hasRole("ADMIN")
+                // Citas: ver todas y confirmar/rechazar es del admin; lo demás, de cualquier usuario con sesión.
+                .requestMatchers(HttpMethod.GET, "/api/citas").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/citas/*/estado").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/citas/disponibilidad", "/api/citas/mias").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/citas").authenticated()
+                .requestMatchers(HttpMethod.PUT, "/api/citas/*/cancelar").authenticated()
                 .anyRequest().denyAll()
             )
             .oauth2ResourceServer(oauth -> oauth
