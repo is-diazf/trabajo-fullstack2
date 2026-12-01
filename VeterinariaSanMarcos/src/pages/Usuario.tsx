@@ -1,6 +1,5 @@
-
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate, Link } from 'react-router-dom'; // <-- Agregamos Link
 import CampoFormulario from '../componentes/molecules/CampoFormulario';
 import { useSesion } from '../context/SesionContexto';
 import type { DatosUsuario } from '../data/UsuarioData';
@@ -68,6 +67,23 @@ function PanelCuenta({ usuario }: { usuario: DatosUsuario }) {
               <button type="submit" className="btn btn-success me-2">Guardar cambios</button>
               <button type="button" className="btn btn-outline-secondary" onClick={() => { cerrarSesion(); navegar('/'); }}>Cerrar sesión</button>
             </form>
+            
+            <hr className="my-4" />
+            
+            {/* AQUÍ ESTÁN LOS BOTONES QUE FALTABAN */}
+            <h5 className="mb-3">Mis Mascotas y Compras</h5>
+            <div className="d-flex flex-column gap-2 mb-4">
+              <Link to="/historial-medico" className="btn btn-outline-primary text-start">
+                Ver Historial Médico
+              </Link>
+              <Link to="/historial-compras" className="btn btn-outline-primary text-start">
+                Ver Historial de Compras
+              </Link>
+              <Link to="/carrito" className="btn btn-outline-success text-start">
+                Ver mi carrito
+              </Link>
+            </div>
+
             <hr />
             <button type="button" className="btn btn-outline-danger align-self-start" onClick={manejarEliminacion}>
               Eliminar mi cuenta

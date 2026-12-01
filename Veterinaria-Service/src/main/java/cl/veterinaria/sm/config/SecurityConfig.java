@@ -17,10 +17,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Valida los JWT que emite Micro-Usuario con el secreto compartido ({@code jwt.secreto}).
- * Servicios y novedades se pueden leer sin sesión; modificarlos y ver historiales requiere token.
- */
+
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
@@ -34,8 +31,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/servicios/**", "/api/novedades/**").permitAll()
                 .requestMatchers("/api/servicios/**", "/api/novedades/**").hasRole("ADMIN")
-                // El dueño o un admin: lo verifica HistorialController.
                 .requestMatchers(HttpMethod.GET, "/api/historiales/usuario/**").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/historiales/**").authenticated()
                 .requestMatchers("/api/historiales/**").hasRole("ADMIN")
                 .anyRequest().denyAll()
             )

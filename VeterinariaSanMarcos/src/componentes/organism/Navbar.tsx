@@ -67,6 +67,7 @@ function Navbar() {
                         <Link className="site-nav-link" to="/" onClick={cerrarMenu}>Inicio</Link>
                         <Link className="site-nav-link" to="/novedades" onClick={cerrarMenu}>Novedades</Link>
                         <Link className="site-nav-link" to="/servicios" onClick={cerrarMenu}>Servicios</Link>
+                        <Link className="site-nav-link" to="/productos" onClick={cerrarMenu}>Productos</Link>
                         <Link className="site-nav-link" to="/info" onClick={cerrarMenu}>Quiénes somos</Link>
                         <Link className="site-nav-link" to="/contacto" onClick={cerrarMenu}>Contacto</Link>
                     </div>
