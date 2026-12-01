@@ -154,14 +154,41 @@ vi.mock('../servicios/tienda', async (importOriginal) => ({
   ]),
 }));
 
+// Historiales médicos falsos con estado, se reinician en cada test.
+const historialesFalsos = vi.hoisted(() => {
+  type Historial = {
+    id: number; usuarioId: number | null; mascota: string | null; fecha: string | null;
+    motivo: string | null; veterinario: string | null; estado: string | null;
+  };
+  const estado = { historiales: [] as Historial[], siguienteId: 100 };
+  return {
+    estado,
+    reiniciar: () => {
+      estado.historiales = [
+        { id: 1, usuarioId: 2, mascota: 'Firulais', fecha: '2024-05-10', motivo: 'Vacuna', veterinario: 'Dra. Soto', estado: 'Cerrado' },
+        { id: 2, usuarioId: 3, mascota: 'Michi', fecha: '2024-06-15', motivo: 'Control', veterinario: null, estado: null },
+      ];
+      estado.siguienteId = 100;
+    },
+    listarHistoriales: async () => estado.historiales.map((h) => ({ ...h })),
+    listarHistorialesDeUsuario: async (usuarioId: number) =>
+      estado.historiales.filter((h) => h.usuarioId === usuarioId).map((h) => ({ ...h })),
+    crearHistorial: async (datos: Omit<Historial, 'id'>) => {
+      const creado = { ...datos, id: estado.siguienteId++ };
+      estado.historiales.push(creado);
+      return { ...creado };
+    },
+  };
+});
+
 vi.mock('../servicios/panelAdmin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../servicios/panelAdmin')>()),
   listarMensajesContacto: () => tiendaFalsa.listarMensajesContacto(),
   responderMensajeContacto: (...args: Parameters<typeof tiendaFalsa.responderMensajeContacto>) =>
     tiendaFalsa.responderMensajeContacto(...args),
-  listarHistoriales: vi.fn().mockResolvedValue([
-    { id: 1, usuarioId: 2, mascota: 'Firulais', fecha: '2024-05-10', motivo: 'Vacuna', veterinario: 'Dra. Soto', estado: 'Cerrado' },
-  ]),
+  listarHistoriales: () => historialesFalsos.listarHistoriales(),
+  listarHistorialesDeUsuario: (id: number) => historialesFalsos.listarHistorialesDeUsuario(id),
+  crearHistorial: (...args: Parameters<typeof historialesFalsos.crearHistorial>) => historialesFalsos.crearHistorial(...args),
 }));
 
 // Veterinaria-Service falso: servicios y novedades con estado, se reinicia en cada test.
@@ -285,6 +312,7 @@ beforeEach(() => {
   backend.reiniciar();
   veterinaria.reiniciar();
   tiendaFalsa.reiniciar();
+  historialesFalsos.reiniciar();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 201 }));
 });
 
@@ -423,6 +451,39 @@ describe('páginas públicas', () => {
 
     expect(veterinaria.estado.citas.map((c) => c.estado)).toEqual(['CONFIRMADA', 'RECHAZADA']);
     expect(screen.getByRole('button', { name: /^📅 citas$/i })).toBeTruthy();
+  });
+
+  it('34. el cliente solo ve sus historiales y no puede crearlos', async () => {
+    localStorage.setItem('token_vet', 'token-2');
+    renderApp('/historial-medico');
+
+    expect(await screen.findByRole('cell', { name: 'Firulais' })).toBeTruthy();
+    expect(screen.queryByRole('cell', { name: 'Michi' })).toBeNull(); // es de Juan
+    expect(screen.queryByRole('button', { name: /agregar|registrar/i })).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  it('35. el admin registra una atención en el historial de un cliente', async () => {
+    localStorage.setItem('token_vet', 'token-1');
+    renderApp('/admin');
+    fireEvent.click(await screen.findByRole('button', { name: /historiales médicos/i }));
+
+    // Solo se ofrecen clientes, no administradores.
+    const cliente = screen.getByLabelText('Cliente');
+    expect(await within(cliente).findByRole('option', { name: /maría garcía/i })).toBeTruthy();
+    expect(within(cliente).queryByRole('option', { name: /administrador/i })).toBeNull();
+
+    fireEvent.change(cliente, { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('Mascota'), { target: { value: 'Luna' } });
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Desparasitación' } });
+    fireEvent.change(screen.getByLabelText('Veterinario'), { target: { value: 'Dr. Rojas' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Registrar atención' }));
+
+    expect(await screen.findByRole('cell', { name: 'Luna' })).toBeTruthy();
+    expect(historialesFalsos.estado.historiales.find((h) => h.mascota === 'Luna')).toMatchObject({
+      usuarioId: 2, motivo: 'Desparasitación', veterinario: 'Dr. Rojas', estado: 'Completado',
+    });
   });
 
   it('33. Mis citas pide iniciar sesión', () => {

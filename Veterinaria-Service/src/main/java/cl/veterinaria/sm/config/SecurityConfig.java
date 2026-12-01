@@ -31,8 +31,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/servicios/**", "/api/novedades/**").permitAll()
                 .requestMatchers("/api/servicios/**", "/api/novedades/**").hasRole("ADMIN")
+                // Historiales: el cliente solo ve los suyos; registrarlos es tarea de la veterinaria (admin).
                 .requestMatchers(HttpMethod.GET, "/api/historiales/usuario/**").authenticated()
-                .requestMatchers(HttpMethod.POST, "/api/historiales/**").authenticated()
                 .requestMatchers("/api/historiales/**").hasRole("ADMIN")
                 // Citas: ver todas y confirmar/rechazar es del admin; lo demás, de cualquier usuario con sesión.
                 .requestMatchers(HttpMethod.GET, "/api/citas").hasRole("ADMIN")

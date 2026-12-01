@@ -52,6 +52,20 @@ export async function listarHistoriales(): Promise<HistorialMedico[]> {
   return respuesta.data;
 }
 
+export type DatosHistorial = Omit<HistorialMedico, 'id'>;
+
+/** Registra una atención en el historial de un cliente (solo admin). */
+export async function crearHistorial(datos: DatosHistorial): Promise<HistorialMedico> {
+  const respuesta = await veterinariaApi.post<HistorialMedico>('/historiales', datos);
+  return respuesta.data;
+}
+
+/** Historiales de un cliente (el propio cliente o un admin). */
+export async function listarHistorialesDeUsuario(usuarioId: number): Promise<HistorialMedico[]> {
+  const respuesta = await veterinariaApi.get<HistorialMedico[]>(`/historiales/usuario/${usuarioId}`);
+  return respuesta.data;
+}
+
 export function mensajeErrorServicio(error: unknown, servicio: string): string {
   if (axios.isAxiosError(error) && !error.response) {
     return `No se pudo conectar con ${servicio}. Verifica que esté encendido.`;

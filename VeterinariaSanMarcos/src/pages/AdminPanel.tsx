@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from "reac
 import { Link } from "react-router-dom";
 import { useSesion } from "../context/SesionContexto";
 import {
+  crearHistorial,
   listarHistoriales,
   listarMensajesContacto,
   mensajeErrorServicio,
@@ -99,6 +100,28 @@ function AdminPanel() {
 
   const mensajes = useLista<MensajeContacto>(listarMensajesContacto, 'el servicio de contacto');
   const historiales = useLista<HistorialMedico>(listarHistoriales, 'el servicio de veterinaria');
+
+  // Registrar atenciones: solo la veterinaria (admin) crea historiales médicos.
+  const clientes = usuarios.filter((u) => !u.admin);
+  const HISTORIAL_VACIO = { usuarioId: '', mascota: '', fecha: '', motivo: '', veterinario: '', estado: 'Completado' };
+  const [nuevoHistorial, setNuevoHistorial] = useState(HISTORIAL_VACIO);
+  const [guardandoHistorial, setGuardandoHistorial] = useState(false);
+  const [errorHistorial, setErrorHistorial] = useState('');
+
+  const guardarHistorial = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorHistorial('');
+    setGuardandoHistorial(true);
+    try {
+      await crearHistorial({ ...nuevoHistorial, usuarioId: Number(nuevoHistorial.usuarioId) });
+      setNuevoHistorial(HISTORIAL_VACIO);
+      historiales.recargar();
+    } catch {
+      setErrorHistorial('No se pudo registrar la atención. Inténtalo nuevamente.');
+    } finally {
+      setGuardandoHistorial(false);
+    }
+  };
   const compras = useLista<CompraRegistrada>(listarCompras, 'la tienda');
   const citas = useLista<Cita>(listarCitas, 'el servicio de veterinaria');
   const citasPendientes = citas.datos.filter((c) => c.estado === 'PENDIENTE').length;
@@ -305,6 +328,59 @@ function AdminPanel() {
           {/* VISTA: HISTORIALES MÉDICOS (Veterinaria-Service) */}
           {pestanaActiva === 'historiales' && (
             <>
+              <form className="border rounded p-3 mb-4 bg-light" onSubmit={(e) => void guardarHistorial(e)}>
+                <h2 className="h6 fw-bold mb-3">Registrar atención</h2>
+                <div className="row g-2">
+                  <div className="col-12 col-md-4">
+                    <label className="form-label small fw-bold" htmlFor="historial-cliente">Cliente</label>
+                    <select
+                      id="historial-cliente"
+                      className="form-select form-select-sm"
+                      value={nuevoHistorial.usuarioId}
+                      onChange={(e) => setNuevoHistorial({ ...nuevoHistorial, usuarioId: e.target.value })}
+                      required
+                    >
+                      <option value="" disabled>Selecciona un cliente</option>
+                      {clientes.map((c) => (
+                        <option key={c.id} value={c.id}>{c.nombre} ({c.correo})</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-6 col-md-4">
+                    <label className="form-label small fw-bold" htmlFor="historial-mascota">Mascota</label>
+                    <input id="historial-mascota" className="form-control form-control-sm" maxLength={100} value={nuevoHistorial.mascota}
+                      onChange={(e) => setNuevoHistorial({ ...nuevoHistorial, mascota: e.target.value })} required />
+                  </div>
+                  <div className="col-6 col-md-4">
+                    <label className="form-label small fw-bold" htmlFor="historial-fecha">Fecha</label>
+                    <input id="historial-fecha" type="date" className="form-control form-control-sm" value={nuevoHistorial.fecha}
+                      onChange={(e) => setNuevoHistorial({ ...nuevoHistorial, fecha: e.target.value })} required />
+                  </div>
+                  <div className="col-12 col-md-4">
+                    <label className="form-label small fw-bold" htmlFor="historial-motivo">Motivo</label>
+                    <input id="historial-motivo" className="form-control form-control-sm" maxLength={200} value={nuevoHistorial.motivo}
+                      onChange={(e) => setNuevoHistorial({ ...nuevoHistorial, motivo: e.target.value })} required />
+                  </div>
+                  <div className="col-6 col-md-4">
+                    <label className="form-label small fw-bold" htmlFor="historial-veterinario">Veterinario</label>
+                    <input id="historial-veterinario" className="form-control form-control-sm" maxLength={100} value={nuevoHistorial.veterinario}
+                      onChange={(e) => setNuevoHistorial({ ...nuevoHistorial, veterinario: e.target.value })} required />
+                  </div>
+                  <div className="col-6 col-md-4">
+                    <label className="form-label small fw-bold" htmlFor="historial-estado">Estado</label>
+                    <select id="historial-estado" className="form-select form-select-sm" value={nuevoHistorial.estado}
+                      onChange={(e) => setNuevoHistorial({ ...nuevoHistorial, estado: e.target.value })}>
+                      <option value="Completado">Completado</option>
+                      <option value="Pendiente">Pendiente</option>
+                    </select>
+                  </div>
+                </div>
+                {errorHistorial && <p className="alert alert-danger py-2 mt-3 mb-0" role="alert">{errorHistorial}</p>}
+                <button type="submit" className="btn btn-success btn-sm mt-3" disabled={guardandoHistorial}>
+                  {guardandoHistorial ? 'Guardando...' : 'Registrar atención'}
+                </button>
+              </form>
+
               <EstadoLista
                 cargando={historiales.cargando}
                 error={historiales.error}
