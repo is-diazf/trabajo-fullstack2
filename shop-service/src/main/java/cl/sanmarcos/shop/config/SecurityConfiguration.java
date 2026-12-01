@@ -37,6 +37,8 @@ public class SecurityConfiguration {
 				.cors(Customizer.withDefaults())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(authorize -> authorize
+						// Documentación Swagger / OpenAPI, pública para poder revisarla.
+						.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/productos", "/api/productos/**").permitAll()
 						.requestMatchers("/api/productos/**").hasRole("ADMIN")
 						.requestMatchers(HttpMethod.GET, "/api/compras").hasRole("ADMIN")

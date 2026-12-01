@@ -29,6 +29,8 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(sesion -> sesion.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Documentación Swagger / OpenAPI, pública para poder revisarla.
+                .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/servicios/**", "/api/novedades/**").permitAll()
                 .requestMatchers("/api/servicios/**", "/api/novedades/**").hasRole("ADMIN")
                 // Historiales: el cliente solo ve los suyos; registrarlos es tarea de la veterinaria (admin).
