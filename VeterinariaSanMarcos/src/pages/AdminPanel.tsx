@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useSesion } from "../context/SesionContexto";
 import {
   listarHistoriales,
   listarMensajesContacto,
   mensajeErrorServicio,
+  responderMensajeContacto,
   type HistorialMedico,
   type MensajeContacto,
 } from "../servicios/panelAdmin";
@@ -76,6 +77,13 @@ const formatoFecha = (valor: string) => {
     : new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeStyle: 'short' }).format(fecha);
 };
 
+// Abre el programa de correo del admin con la respuesta ya escrita.
+const enlaceCorreo = (mensaje: MensajeContacto, respuesta: string) => {
+  const asunto = 'Respuesta a tu mensaje - Veterinaria San Marcos';
+  const cuerpo = `Hola ${mensaje.nombreCompleto},\n\n${respuesta}\n\nSaludos,\nVeterinaria San Marcos\n\n---\nTu mensaje:\n${mensaje.mensaje}`;
+  return `mailto:${mensaje.correo}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+};
+
 function AdminPanel() {
 
   const [pestanaActiva, setPestanaActiva] = useState<Pestana>('mensajes');
@@ -84,6 +92,36 @@ function AdminPanel() {
   const mensajes = useLista<MensajeContacto>(listarMensajesContacto, 'el servicio de contacto');
   const historiales = useLista<HistorialMedico>(listarHistoriales, 'el servicio de veterinaria');
   const compras = useLista<CompraRegistrada>(listarCompras, 'la tienda');
+
+  // Responder mensajes de contacto: se abre un formulario bajo la fila del mensaje.
+  const [respondiendoId, setRespondiendoId] = useState<number | null>(null);
+  const [textoRespuesta, setTextoRespuesta] = useState('');
+  const [guardandoRespuesta, setGuardandoRespuesta] = useState(false);
+  const [errorRespuesta, setErrorRespuesta] = useState('');
+
+  const abrirRespuesta = (mensaje: MensajeContacto) => {
+    setErrorRespuesta('');
+    if (respondiendoId === mensaje.id) {
+      setRespondiendoId(null);
+      return;
+    }
+    setRespondiendoId(mensaje.id);
+    setTextoRespuesta(mensaje.respuesta ?? '');
+  };
+
+  const guardarRespuesta = async (e: FormEvent, mensaje: MensajeContacto) => {
+    e.preventDefault();
+    setErrorRespuesta('');
+    setGuardandoRespuesta(true);
+    try {
+      await responderMensajeContacto(mensaje.id, textoRespuesta.trim());
+      mensajes.recargar();
+    } catch {
+      setErrorRespuesta('No se pudo guardar la respuesta. Inténtalo nuevamente.');
+    } finally {
+      setGuardandoRespuesta(false);
+    }
+  };
 
   const formatoPrecio = (precio: number) => `$${precio.toLocaleString('es-CL')}`;
 
@@ -101,6 +139,7 @@ function AdminPanel() {
         <Link to="/admin/servicios" className="btn btn-outline-dark">Gestionar Servicios</Link>
         <Link to="/admin/novedades" className="btn btn-outline-dark">Gestionar Novedades</Link>
         <Link to="/admin/usuarios" className="btn btn-outline-dark">Gestionar Usuarios</Link>
+        <Link to="/admin/productos" className="btn btn-outline-dark">Gestionar Productos</Link>
       </div>
 
 
@@ -152,23 +191,74 @@ function AdminPanel() {
                         <th>Correo</th>
                         <th>Mensaje</th>
                         <th>Estado</th>
+                        <th className="text-end">Acciones</th>
                       </tr>
                     </thead>
                     <tbody>
                       {[...mensajes.datos]
                         .sort((a, b) => b.fechaCreacion.localeCompare(a.fechaCreacion))
                         .map(m => (
-                          <tr key={m.id}>
-                            <td className="text-nowrap">{formatoFecha(m.fechaCreacion)}</td>
-                            <td>{m.nombreCompleto}</td>
-                            <td><a href={`mailto:${m.correo}`}>{m.correo}</a></td>
-                            <td style={{ whiteSpace: 'pre-wrap' }}>{m.mensaje}</td>
-                            <td>
-                              <span className={`badge ${m.estado === 'PENDIENTE' ? 'bg-warning text-dark' : 'bg-success'}`}>
-                                {m.estado}
-                              </span>
-                            </td>
-                          </tr>
+                          <Fragment key={m.id}>
+                            <tr>
+                              <td className="text-nowrap">{formatoFecha(m.fechaCreacion)}</td>
+                              <td>{m.nombreCompleto}</td>
+                              <td><a href={`mailto:${m.correo}`}>{m.correo}</a></td>
+                              <td style={{ whiteSpace: 'pre-wrap' }}>{m.mensaje}</td>
+                              <td>
+                                <span className={`badge ${m.estado === 'PENDIENTE' ? 'bg-warning text-dark' : 'bg-success'}`}>
+                                  {m.estado}
+                                </span>
+                              </td>
+                              <td className="text-end">
+                                <button
+                                  type="button"
+                                  className={`btn btn-sm ${m.respuesta ? 'btn-outline-secondary' : 'btn-outline-success'}`}
+                                  onClick={() => abrirRespuesta(m)}
+                                  aria-expanded={respondiendoId === m.id}
+                                >
+                                  {respondiendoId === m.id ? 'Cerrar' : m.respuesta ? 'Ver respuesta' : 'Responder'}
+                                </button>
+                              </td>
+                            </tr>
+                            {respondiendoId === m.id && (
+                              <tr>
+                                <td colSpan={6} className="bg-light">
+                                  <form onSubmit={(e) => void guardarRespuesta(e, m)} className="p-2">
+                                    {m.fechaRespuesta && (
+                                      <p className="small text-muted mb-2">
+                                        Respondido el {formatoFecha(m.fechaRespuesta)}
+                                      </p>
+                                    )}
+                                    <label className="form-label fw-bold" htmlFor={`respuesta-${m.id}`}>
+                                      Respuesta para {m.nombreCompleto}
+                                    </label>
+                                    <textarea
+                                      id={`respuesta-${m.id}`}
+                                      className="form-control mb-2"
+                                      rows={3}
+                                      maxLength={2000}
+                                      value={textoRespuesta}
+                                      onChange={(e) => setTextoRespuesta(e.target.value)}
+                                      required
+                                    />
+                                    {errorRespuesta && (
+                                      <p className="alert alert-danger py-2 mb-2" role="alert">{errorRespuesta}</p>
+                                    )}
+                                    <div className="d-flex flex-wrap gap-2">
+                                      <button type="submit" className="btn btn-success btn-sm" disabled={guardandoRespuesta || !textoRespuesta.trim()}>
+                                        {guardandoRespuesta ? 'Guardando...' : 'Guardar respuesta'}
+                                      </button>
+                                      {m.respuesta && (
+                                        <a className="btn btn-outline-primary btn-sm" href={enlaceCorreo(m, m.respuesta)}>
+                                          ✉️ Enviar por correo
+                                        </a>
+                                      )}
+                                    </div>
+                                  </form>
+                                </td>
+                              </tr>
+                            )}
+                          </Fragment>
                         ))}
                     </tbody>
                   </table>

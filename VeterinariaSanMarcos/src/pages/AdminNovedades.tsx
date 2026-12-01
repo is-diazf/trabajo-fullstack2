@@ -1,6 +1,6 @@
 // src/paginas/AdminNovedades.tsx
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import EncabezadoAdmin from "../componentes/molecules/EncabezadoAdmin";
 import { useNovedades, type Novedad } from "../context/NovedadesContexto";
 
 function AdminNovedades() {
@@ -61,12 +61,10 @@ function AdminNovedades() {
 
   return (
     <div className="container py-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 className="fw-bold text-success">Administrar Novedades</h1>
-        <Link to="/novedades" className="btn btn-outline-secondary">
-          ← Ver página pública
-        </Link>
-      </div>
+      <EncabezadoAdmin
+        titulo="Administrar Novedades"
+        vistaPublica={{ ruta: '/novedades', texto: 'Ver página pública' }}
+      />
 
       {(error || errorCarga) && (
         <p className="alert alert-danger" role="alert">{error || errorCarga}</p>

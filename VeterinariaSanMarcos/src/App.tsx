@@ -19,6 +19,7 @@ import NovedadDetalle from './pages/NovedadDetalle';
 import AdminNovedades from './pages/AdminNovedades';
 import AdminPanel from './pages/AdminPanel';
 import Productos from './pages/Productos';
+import AdminProductos from './pages/AdminProductos';
 import Carrito from './pages/Carrito';
 import { CarritoProvider } from './context/CarritoContexto';
 import HistorialMedico from './pages/HistorialMedico';
@@ -44,7 +45,8 @@ function App() {
 
         <Route path="/novedades" element={<Novedades />} />
         <Route path="/novedades/:id" element={<NovedadDetalle />} />
-        <Route path="/admin/novedades" element={<AdminNovedades />} />
+        <Route path="/admin/novedades" element={<RutaAdministrador><AdminNovedades /></RutaAdministrador>} />
+        <Route path="/admin/productos" element={<RutaAdministrador><AdminProductos /></RutaAdministrador>} />
         
         <Route path="/productos" element={<Productos />} />
         <Route path="/carrito" element={<Carrito />} />

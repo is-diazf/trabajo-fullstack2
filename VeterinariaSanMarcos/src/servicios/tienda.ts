@@ -71,6 +71,33 @@ export async function listarProductos(): Promise<Producto[]> {
   return respuesta.data.map(aProducto);
 }
 
+/** Datos que el admin envía al crear o editar un producto. */
+export interface DatosProducto {
+  nombre: string;
+  descripcion: string;
+  categoria: string;
+  precio: number;
+  stock: number;
+  imagen: string;
+}
+
+/** Crea un producto (solo admin). */
+export async function crearProducto(datos: DatosProducto): Promise<Producto> {
+  const respuesta = await tienda.post<ProductoApi>('/productos', datos);
+  return aProducto(respuesta.data);
+}
+
+/** Reemplaza los datos de un producto (solo admin). */
+export async function actualizarProducto(id: number, datos: DatosProducto): Promise<Producto> {
+  const respuesta = await tienda.put<ProductoApi>(`/productos/${id}`, datos);
+  return aProducto(respuesta.data);
+}
+
+/** Elimina un producto (solo admin). */
+export async function eliminarProducto(id: number): Promise<void> {
+  await tienda.delete(`/productos/${id}`);
+}
+
 function aCompra(compra: CompraRegistrada): CompraRegistrada {
   return {
     ...compra,

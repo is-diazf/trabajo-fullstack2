@@ -1,5 +1,6 @@
 package cl.vet.Micro_Contacto.controller;
 
+import cl.vet.Micro_Contacto.dto.RespuestaRequest;
 import cl.vet.Micro_Contacto.model.Contacto;
 import cl.vet.Micro_Contacto.service.ContactoService;
 import jakarta.validation.Valid;
@@ -30,8 +31,14 @@ public class ContactoController {
                 .body(guardado);
     }
 
-    @GetMapping 
+    @GetMapping
     public List<Contacto> listar(){
         return service.listar();
+    }
+
+    // Solo admin (ver SecurityConfig).
+    @PutMapping("/{id}/respuesta")
+    public Contacto responder(@PathVariable Long id, @Valid @RequestBody RespuestaRequest request) {
+        return service.responder(id, request.respuesta());
     }
 }

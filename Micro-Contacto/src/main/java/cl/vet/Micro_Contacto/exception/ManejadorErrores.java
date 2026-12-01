@@ -7,6 +7,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -28,5 +29,12 @@ public class ManejadorErrores {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(Map.of("error", "El cuerpo de la petición no es un JSON válido."));
+    }
+
+    // Sin esto Spring reenvía el error a /error, que la seguridad bloquea y responde 403.
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<Map<String, String>> manejarEstado(ResponseStatusException ex) {
+        String mensaje = ex.getReason() != null ? ex.getReason() : "Error en la petición.";
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("error", mensaje));
     }
 }

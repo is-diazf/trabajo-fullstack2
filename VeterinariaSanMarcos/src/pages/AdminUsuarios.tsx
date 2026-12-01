@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import EncabezadoAdmin from '../componentes/molecules/EncabezadoAdmin';
 import { useSesion } from '../context/SesionContexto';
 import type { UsuarioAdministrable } from '../data/UsuarioData';
 
@@ -88,13 +88,10 @@ function AdminUsuarios() {
 
   return (
     <main className="container py-5">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-        <h1 className="fw-bold text-success mb-0">Panel de Administración: Usuarios</h1>
-        <div className="d-flex gap-2">
-          <Link to="/admin/servicios" className="btn btn-outline-success">Administrar servicios</Link>
-          <Link to="/usuario" className="btn btn-outline-secondary">Mi cuenta</Link>
-        </div>
-      </div>
+      <EncabezadoAdmin
+        titulo="Panel de Administración: Usuarios"
+        vistaPublica={{ ruta: '/usuario', texto: 'Mi cuenta' }}
+      />
 
       <div className="row g-4">
         <div className="col-12 col-lg-4">

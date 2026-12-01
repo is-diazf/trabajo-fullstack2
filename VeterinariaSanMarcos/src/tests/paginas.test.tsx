@@ -95,11 +95,58 @@ vi.mock('../servicios/api', async (importOriginal) => ({
   default: backend.api,
 }));
 
+// Tienda y Micro-Contacto falsos con estado (productos y mensajes), se reinician en cada test.
+const tiendaFalsa = vi.hoisted(() => {
+  type Producto = { id: number; nombre: string; descripcion: string; categoria: string; precio: number; imagen: string; stock: number };
+  type Mensaje = {
+    id: number; nombreCompleto: string; correo: string; mensaje: string; estado: string;
+    fechaCreacion: string; respuesta: string | null; fechaRespuesta: string | null;
+  };
+
+  const estado = { productos: [] as Producto[], mensajes: [] as Mensaje[], siguienteId: 100 };
+
+  const reiniciar = () => {
+    estado.productos = [
+      { id: 1, nombre: 'Juguete interactivo', descripcion: 'Juguete resistente.', categoria: 'Juguetes', precio: 8990, imagen: '/img/juguetes_mascotas.jpg', stock: 5 },
+    ];
+    estado.mensajes = [
+      { id: 1, nombreCompleto: 'Ana', correo: 'ana@test.com', mensaje: 'Hola, quería consultar por el precio de la esterilización.', estado: 'PENDIENTE', fechaCreacion: '2026-11-20T10:15:00', respuesta: null, fechaRespuesta: null },
+    ];
+    estado.siguienteId = 100;
+  };
+
+  return {
+    estado,
+    reiniciar,
+    listarProductos: async () => estado.productos.map((p) => ({ ...p })),
+    crearProducto: async (datos: Omit<Producto, 'id'>) => {
+      const creado = { ...datos, id: estado.siguienteId++ };
+      estado.productos.push(creado);
+      return { ...creado };
+    },
+    actualizarProducto: async (id: number, datos: Omit<Producto, 'id'>) => {
+      const actualizado = { ...datos, id };
+      estado.productos = estado.productos.map((p) => (p.id === id ? actualizado : p));
+      return { ...actualizado };
+    },
+    eliminarProducto: async (id: number) => {
+      estado.productos = estado.productos.filter((p) => p.id !== id);
+    },
+    listarMensajesContacto: async () => estado.mensajes.map((m) => ({ ...m })),
+    responderMensajeContacto: async (id: number, respuesta: string) => {
+      const mensaje = estado.mensajes.find((m) => m.id === id)!;
+      Object.assign(mensaje, { respuesta, estado: 'RESPONDIDO', fechaRespuesta: '2026-11-22T09:00:00' });
+      return { ...mensaje };
+    },
+  };
+});
+
 vi.mock('../servicios/tienda', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../servicios/tienda')>()),
-  listarProductos: vi.fn().mockResolvedValue([
-    { id: 1, nombre: 'Juguete interactivo', descripcion: 'Juguete resistente.', categoria: 'Juguetes', precio: 8990, imagen: '/img/juguetes_mascotas.jpg', stock: 5 },
-  ]),
+  listarProductos: () => tiendaFalsa.listarProductos(),
+  crearProducto: (...args: Parameters<typeof tiendaFalsa.crearProducto>) => tiendaFalsa.crearProducto(...args),
+  actualizarProducto: (...args: Parameters<typeof tiendaFalsa.actualizarProducto>) => tiendaFalsa.actualizarProducto(...args),
+  eliminarProducto: (...args: Parameters<typeof tiendaFalsa.eliminarProducto>) => tiendaFalsa.eliminarProducto(...args),
   registrarCompra: vi.fn(),
   listarComprasDeUsuario: vi.fn().mockResolvedValue([]),
   listarCompras: vi.fn().mockResolvedValue([
@@ -109,9 +156,9 @@ vi.mock('../servicios/tienda', async (importOriginal) => ({
 
 vi.mock('../servicios/panelAdmin', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../servicios/panelAdmin')>()),
-  listarMensajesContacto: vi.fn().mockResolvedValue([
-    { id: 1, nombreCompleto: 'Ana', correo: 'ana@test.com', mensaje: 'Hola, quería consultar por el precio de la esterilización.', estado: 'PENDIENTE', fechaCreacion: '2026-11-20T10:15:00' },
-  ]),
+  listarMensajesContacto: () => tiendaFalsa.listarMensajesContacto(),
+  responderMensajeContacto: (...args: Parameters<typeof tiendaFalsa.responderMensajeContacto>) =>
+    tiendaFalsa.responderMensajeContacto(...args),
   listarHistoriales: vi.fn().mockResolvedValue([
     { id: 1, usuarioId: 2, mascota: 'Firulais', fecha: '2024-05-10', motivo: 'Vacuna', veterinario: 'Dra. Soto', estado: 'Cerrado' },
   ]),
@@ -191,6 +238,7 @@ beforeEach(() => {
   localStorage.clear();
   backend.reiniciar();
   veterinaria.reiniciar();
+  tiendaFalsa.reiniciar();
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 201 }));
 });
 
@@ -378,7 +426,8 @@ describe('páginas públicas', () => {
     fireEvent.click(await screen.findByRole('link', { name: 'Administración' }));
     fireEvent.click(screen.getByRole('link', { name: 'Gestionar Servicios' }));
     expect(screen.getByRole('heading', { name: /panel de administración: servicios/i })).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'Administrar usuarios' }));
+    fireEvent.click(screen.getByRole('link', { name: /volver al panel principal/i }));
+    fireEvent.click(screen.getByRole('link', { name: 'Gestionar Usuarios' }));
     expect(screen.getByRole('heading', { name: /panel de administración: usuarios/i })).toBeTruthy();
     expect(await screen.findByRole('row', { name: /maría garcía/i })).toBeTruthy();
 
@@ -619,5 +668,79 @@ describe('páginas públicas', () => {
 
     expect(await screen.findByRole('link', { name: 'Mi cuenta' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: /panel de administración general/i })).toBeNull();
+  });
+
+  it('26. el admin responde un mensaje de contacto y queda como RESPONDIDO', async () => {
+    localStorage.setItem('token_vet', 'token-1');
+    renderApp('/admin');
+
+    const fila = await screen.findByRole('row', { name: /ana@test.com/i });
+    expect(within(fila).getByText('PENDIENTE')).toBeTruthy();
+    fireEvent.click(within(fila).getByRole('button', { name: 'Responder' }));
+
+    fireEvent.change(screen.getByLabelText('Respuesta para Ana'), {
+      target: { value: 'La esterilización cuesta $30.000.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar respuesta' }));
+
+    expect(await screen.findByText('RESPONDIDO')).toBeTruthy();
+    expect(tiendaFalsa.estado.mensajes[0].respuesta).toBe('La esterilización cuesta $30.000.');
+
+    // La respuesta queda guardada y se puede enviar por correo con el texto ya escrito.
+    const enlace = screen.getByRole('link', { name: /enviar por correo/i });
+    expect(enlace.getAttribute('href')).toMatch(/^mailto:ana@test\.com\?subject=/);
+    expect(decodeURIComponent(enlace.getAttribute('href') ?? '')).toContain('La esterilización cuesta $30.000.');
+  });
+
+  it('27. el admin crea, edita y elimina productos de la tienda', async () => {
+    localStorage.setItem('token_vet', 'token-1');
+    renderApp('/admin');
+    fireEvent.click(await screen.findByRole('link', { name: 'Gestionar Productos' }));
+    expect(screen.getByRole('heading', { name: /panel de administración: productos/i })).toBeTruthy();
+    expect(await screen.findByRole('cell', { name: 'Juguete interactivo' })).toBeTruthy();
+
+    // CREAR
+    fireEvent.change(screen.getByLabelText('Nombre'), { target: { value: 'Collar reflectante' } });
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: 'Accesorios' } });
+    fireEvent.change(screen.getByLabelText('Precio ($)'), { target: { value: '5990' } });
+    fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar Producto' }));
+
+    expect(await screen.findByRole('cell', { name: 'Collar reflectante' })).toBeTruthy();
+    expect(tiendaFalsa.estado.productos.find((p) => p.nombre === 'Collar reflectante')).toMatchObject({ precio: 5990, stock: 12 });
+
+    // EDITAR
+    const fila = screen.getByRole('row', { name: /collar reflectante/i });
+    fireEvent.click(within(fila).getByRole('button', { name: 'Editar' }));
+    fireEvent.change(screen.getByLabelText('Stock'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Actualizar Producto' }));
+    expect(await screen.findByText('Agotado')).toBeTruthy();
+
+    // ELIMINAR
+    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    fireEvent.click(within(screen.getByRole('row', { name: /collar reflectante/i })).getByRole('button', { name: 'Eliminar' }));
+    await waitFor(() => expect(screen.queryByRole('cell', { name: 'Collar reflectante' })).toBeNull());
+    expect(tiendaFalsa.estado.productos.some((p) => p.nombre === 'Collar reflectante')).toBe(false);
+    confirmar.mockRestore();
+  });
+
+  it.each([
+    ['/admin/servicios', /panel de administración: servicios/i],
+    ['/admin/novedades', /administrar novedades/i],
+    ['/admin/usuarios', /panel de administración: usuarios/i],
+    ['/admin/productos', /panel de administración: productos/i],
+  ])('28. %s tiene un botón para volver al panel principal', async (ruta, titulo) => {
+    localStorage.setItem('token_vet', 'token-1');
+    renderApp(ruta);
+
+    expect(await screen.findByRole('heading', { name: titulo })).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: /volver al panel principal/i }));
+    expect(await screen.findByRole('heading', { name: /panel de administración general/i })).toBeTruthy();
+  });
+
+  it.each(['/admin/novedades', '/admin/productos'])('29. %s no se puede abrir sin iniciar sesión', (ruta) => {
+    renderApp(ruta);
+
+    expect(screen.getByRole('heading', { name: 'Login' })).toBeTruthy();
   });
 });

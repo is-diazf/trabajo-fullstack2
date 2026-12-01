@@ -40,6 +40,15 @@ public class Contacto {
     @Column (name = "fecha_creacion", nullable = false, updatable = false)
     private LocalDateTime fechaCreacion;
 
+    // Respuesta del administrador: solo se asigna con PUT /api/contactos/{id}/respuesta.
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(columnDefinition = "TEXT")
+    private String respuesta;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @Column(name = "fecha_respuesta")
+    private LocalDateTime fechaRespuesta;
+
     @PrePersist
     protected void asignarFechaCreacion() {
         this.fechaCreacion = LocalDateTime.now();

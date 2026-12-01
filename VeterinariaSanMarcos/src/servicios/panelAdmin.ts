@@ -22,6 +22,8 @@ export interface MensajeContacto {
   mensaje: string;
   estado: string;
   fechaCreacion: string;
+  respuesta: string | null;
+  fechaRespuesta: string | null;
 }
 
 export interface HistorialMedico {
@@ -37,6 +39,12 @@ export interface HistorialMedico {
 export async function listarMensajesContacto(): Promise<MensajeContacto[]> {
   const respuesta = await contactoApi.get<MensajeContacto[]>('/contactos');
   return respuesta.data;
+}
+
+/** Guarda la respuesta del admin y marca el mensaje como RESPONDIDO (solo admin). */
+export async function responderMensajeContacto(id: number, respuesta: string): Promise<MensajeContacto> {
+  const resultado = await contactoApi.put<MensajeContacto>(`/contactos/${id}/respuesta`, { respuesta });
+  return resultado.data;
 }
 
 export async function listarHistoriales(): Promise<HistorialMedico[]> {

@@ -19,7 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Cualquiera puede enviar un mensaje de contacto, pero solo un administrador
- * (según el JWT de Micro-Usuario) puede leerlos.
+ * (según el JWT de Micro-Usuario) puede leerlos y responderlos.
  */
 @Configuration
 public class SecurityConfig {
@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/contactos").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/contactos").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/contactos/*/respuesta").hasRole("ADMIN")
                         .requestMatchers("/actuator/health").permitAll()
                         .anyRequest().denyAll()
                 )
